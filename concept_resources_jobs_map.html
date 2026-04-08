@@ -1,0 +1,261 @@
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'DM Sans',sans-serif}
+  #app{width:100%;background:var(--color-background-primary)}
+  .top-bar{background:#111827;padding:16px 20px;display:flex;align-items:center;gap:14px}
+  .logo-wrap{display:flex;flex-direction:column;gap:4px}
+  .st{height:9px;border-radius:20px}
+  .s1{width:44px;background:#1e88c9}.s2{width:44px;background:#6b3fa0}.s3{width:44px;background:#d42b2b}
+  .brand-txt h1{font-family:Georgia,serif;font-size:17px;font-weight:400;color:#fff;letter-spacing:.2px}
+  .brand-txt p{font-size:10px;color:rgba(255,255,255,.4);text-transform:uppercase;letter-spacing:.6px;margin-top:2px}
+  .stats-row{display:flex;gap:0;border-bottom:1px solid #e8e8e2}
+  .stat-box{flex:1;padding:12px 16px;text-align:center;border-right:1px solid #e8e8e2}
+  .stat-box:last-child{border-right:none}
+  .stat-n{font-size:20px;font-weight:600;color:#111827}
+  .stat-l{font-size:10px;color:#999;text-transform:uppercase;letter-spacing:.5px;margin-top:1px}
+  .layout{display:flex;height:520px}
+  #map{flex:1;min-width:0}
+  .sidebar{width:280px;flex-shrink:0;overflow-y:auto;border-left:1px solid #e8e8e2;background:var(--color-background-primary)}
+  .sidebar-hd{padding:12px 14px;border-bottom:1px solid #e8e8e2;font-size:11px;font-weight:500;color:#888;text-transform:uppercase;letter-spacing:.6px;display:flex;justify-content:space-between;align-items:center}
+  .job-item{padding:11px 14px;border-bottom:0.5px solid #f0f0ec;cursor:pointer;transition:background .12s}
+  .job-item:hover{background:#f8f7fd}
+  .job-item.active{background:#f0eeff;border-left:3px solid #6b3fa0}
+  .job-item.active .ji-title{color:#4a2d8a}
+  .ji-title{font-size:12.5px;font-weight:500;color:#1a1a1a;line-height:1.3}
+  .ji-loc{font-size:11px;color:#888;margin-top:3px}
+  .ji-badge{display:inline-block;margin-top:5px;padding:2px 7px;border-radius:10px;font-size:10px;font-weight:500}
+  .b-hol{background:#dbeafe;color:#1d4ed8}
+  .b-t2p{background:#dcfce7;color:#166534}
+  .b-tmp{background:#fef9c3;color:#854d0e}
+  .b-lng{background:#fce7f3;color:#9d174d}
+  .b-emg{background:#fee2e2;color:#991b1b}
+  .b-add{background:#d1fae5;color:#065f46}
+  .b-sho{background:#ffedd5;color:#9a3412}
+  .filter-strip{padding:10px 14px;border-bottom:1px solid #eee;display:flex;flex-wrap:wrap;gap:5px}
+  .fp{padding:4px 10px;border-radius:12px;border:1px solid #ddd;background:#fff;font-size:10.5px;cursor:pointer;color:#555;font-family:inherit}
+  .fp.on{background:#111827;border-color:#111827;color:#fff}
+  .cta-foot{background:#111827;padding:16px 20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+  .cta-foot p{font-size:12px;color:rgba(255,255,255,.6)}
+  .cta-links{display:flex;gap:16px}
+  .cta-links a{font-size:12px;color:#90c4f0;text-decoration:none}
+  .leaflet-popup-content-wrapper{border-radius:8px;font-family:'DM Sans',sans-serif;font-size:12px;padding:0;overflow:hidden}
+  .leaflet-popup-content{margin:0;padding:0}
+  .popup-inner{padding:12px 14px;min-width:180px;max-width:240px}
+  .popup-title{font-size:13px;font-weight:600;color:#111;line-height:1.3;margin-bottom:4px}
+  .popup-loc{font-size:11px;color:#888;margin-bottom:6px}
+  .popup-ref{font-size:10px;color:#bbb;font-family:monospace}
+  .no-results{padding:20px;text-align:center;color:#bbb;font-size:12px}
+</style>
+
+<div id="app">
+  <div class="top-bar">
+    <div class="logo-wrap">
+      <div class="st s1"></div>
+      <div class="st s2"></div>
+      <div class="st s3"></div>
+    </div>
+    <div class="brand-txt">
+      <h1>Concept Resources</h1>
+      <p>Live vacancies map — registered candidates</p>
+    </div>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat-box"><div class="stat-n" id="sTot">0</div><div class="stat-l">Live jobs</div></div>
+    <div class="stat-box"><div class="stat-n" id="sLoc">0</div><div class="stat-l">Locations</div></div>
+    <div class="stat-box"><div class="stat-n" id="sT2p">0</div><div class="stat-l">Temp to perm</div></div>
+    <div class="stat-box"><div class="stat-n" id="sShown">0</div><div class="stat-l">Showing</div></div>
+  </div>
+
+  <div class="layout">
+    <div id="map"></div>
+    <div class="sidebar">
+      <div class="filter-strip" id="filters"></div>
+      <div class="sidebar-hd"><span>Positions</span><span id="listCount" style="background:#6b3fa0;color:#fff;font-size:10px;padding:1px 7px;border-radius:10px">0</span></div>
+      <div id="jobList"></div>
+    </div>
+  </div>
+
+  <div class="cta-foot">
+    <p>Interested in a role? Get in touch with your consultant.</p>
+    <div class="cta-links">
+      <a href="mailto:dan.harrison@conceptresources.co.uk">dan.harrison@conceptresources.co.uk</a>
+      <a href="https://www.conceptresources.co.uk">conceptresources.co.uk</a>
+    </div>
+  </div>
+</div>
+
+<script>
+const jobs = [
+  {job:"Cleaner DBS",ref:"NH 3530774",reason:"Holiday Cover",loc:"The Forum Shopping Centre, Chester",pc:"CH1 2BY",lat:53.1906,lng:-2.8931},
+  {job:"Cleaner DBS",ref:"JS 25VM005",reason:"Temp 2 Perm",loc:"North Weylands Industrial Estate, Hersham, Surrey",pc:"KT12 3PL",lat:51.3780,lng:-0.3899},
+  {job:"Cleaner (No Credit Check)",ref:"JB 25TS263",reason:"Temporary Role",loc:"59 Commercial Street, Hereford",pc:"HR1 2PS",lat:52.0567,lng:-2.7161},
+  {job:"Cleaner DBS",ref:"JS 25VM151",reason:"Temporary Role",loc:"Chelsea Trading Centre, Exeter",pc:"EX2 7LL",lat:50.7184,lng:-3.5339},
+  {job:"Cleaner",ref:"NH 2760334",reason:"Holiday Cover",loc:"209 High Street, Elgin, Moray",pc:"IV30 1DL",lat:57.6498,lng:-3.3172},
+  {job:"Cleaner (No Credit Check)",ref:"JS 25TS204",reason:"Temporary Role",loc:"22 The Strand, Exmouth, Devon",pc:"EX8 1AG",lat:50.6193,lng:-3.4133},
+  {job:"Cleaner DBS",ref:"JB 2207084",reason:"Holiday Cover",loc:"Cathedral Square, Peterborough",pc:"PE1 1XL",lat:52.5751,lng:-0.2403},
+  {job:"Cleaner DBS",ref:"JB 25VM099",reason:"Holiday Cover",loc:"Westfield Road, Peterborough",pc:"PE3 9TJ",lat:52.5695,lng:-0.2786},
+  {job:"Cleaner",ref:"JB 2702568",reason:"Temp 2 Perm",loc:"7 Cornhill, Bury St Edmunds",pc:"IP33 1BQ",lat:52.2466,lng:0.7138},
+  {job:"Cleaner DWP",ref:"CS 01DW464",reason:"Temporary Role",loc:"Liquorice Way, Pontefract",pc:"WF8 1DR",lat:53.6900,lng:-1.3088},
+  {job:"F&H General Assistant",ref:"TSB Keypoint Bristol",reason:"Holiday Cover",loc:"Almondsbury Business Park, Bristol",pc:"BS32 4QQ",lat:51.5421,lng:-2.5660},
+  {job:"F&H General Assistant",ref:"TSB Henry Duncan House",reason:"Emergency Staffing",loc:"120 George Street, Edinburgh",pc:"EH2 4TS",lat:55.9524,lng:-3.1978},
+  {job:"Cleaner DBS",ref:"JB 2202597",reason:"Holiday Cover",loc:"14 Castle Street, Macclesfield",pc:"SK11 6LZ",lat:53.2587,lng:-2.1243},
+  {job:"GPA Barista",ref:"Whitehall London",reason:"Holiday Cover",loc:"3-8 Whitehall Place, London",pc:"SW1A 2HB",lat:51.5023,lng:-0.1248},
+  {job:"GPA Senior Catering Assistant",ref:"70 Whitehall",reason:"Holiday Cover",loc:"70-72 Whitehall, Westminster, London",pc:"SW1A 2AS",lat:51.5027,lng:-0.1257},
+  {job:"Cleaner DBS",ref:"JS 2203332",reason:"Holiday Cover",loc:"16/18 King Street, Covent Garden, London",pc:"WC2E 8JF",lat:51.5117,lng:-0.1246},
+  {job:"Cleaner",ref:"Sheffield Northern",reason:"Temp 2 Perm",loc:"Pond Street Bus Station, Sheffield",pc:"S1 2BD",lat:53.3793,lng:-1.4609},
+  {job:"Barclays Chef de Partie",ref:"One Churchill Place",reason:"Temp 2 Perm",loc:"One Churchill Place, Canary Wharf",pc:"E14 5HP",lat:51.5049,lng:-0.0197},
+  {job:"Cleaner (No Credit Check)",ref:"JS 25TS150",reason:"Holiday Cover",loc:"106 North End, Croydon",pc:"CR0 1UD",lat:51.3763,lng:-0.0984},
+  {job:"Fabric Engineer",ref:"West Drayton",reason:"Temp 2 Perm",loc:"Horton Road, West Drayton, Middlesex",pc:"UB7 8JL",lat:51.4964,lng:-0.4722},
+  {job:"F&H Chef De Partie",ref:"MUFG Securities",reason:"Holiday Cover",loc:"Ropemaker Place, London",pc:"EC2Y 9AJ",lat:51.5191,lng:-0.0907},
+  {job:"Barclays Butler",ref:"One Churchill Place",reason:"Long Term Sickness Cover",loc:"One Churchill Place, Canary Wharf",pc:"E14 5HP",lat:51.5052,lng:-0.0193},
+  {job:"Barclays Hospitality Assistant",ref:"One Churchill Place",reason:"Temp 2 Perm",loc:"One Churchill Place, Canary Wharf",pc:"E14 5HP",lat:51.5055,lng:-0.0200},
+  {job:"GPA Senior Catering Assistant",ref:"10 South Colonnade",reason:"Holiday Cover",loc:"10 South Colonnade, Canary Wharf",pc:"E14 4PU",lat:51.5045,lng:-0.0221},
+  {job:"Cleaner DBS",ref:"JB 2206465",reason:"Holiday Cover",loc:"Market Place, Chesterfield",pc:"S40 1TN",lat:53.2352,lng:-1.4197},
+  {job:"Cleaner DBS",ref:"NH 25VM109 Dundee",reason:"Holiday Cover",loc:"Fowler Road, Broughty Ferry, Dundee",pc:"DD5 3RU",lat:56.4709,lng:-2.8687},
+  {job:"GPA Kitchen Porter",ref:"10 South Colonnade B",reason:"Emergency Staffing",loc:"10 South Colonnade, Canary Wharf",pc:"E14 4PU",lat:51.5043,lng:-0.0218},
+  {job:"Cleaner DBS",ref:"JS 3510786",reason:"Holiday Cover",loc:"Bedford Street, Exeter",pc:"EX1 1LT",lat:50.7236,lng:-3.5275},
+  {job:"Cleaner DWP",ref:"AW 01DW318",reason:"Temporary Role",loc:"Young Street, Inverness",pc:"IV3 5BP",lat:57.4778,lng:-4.2247},
+  {job:"Cleaner DWP",ref:"SB 01DW118",reason:"Holiday Cover",loc:"Castle Street, Caernarfon",pc:"LL55 1SE",lat:53.1391,lng:-4.2736},
+  {job:"Cleaner (No Credit Check)",ref:"NH 25TS458",reason:"Holiday Cover",loc:"55/57 Bank Street, Rossendale",pc:"BB4 7QN",lat:53.6926,lng:-2.2977},
+  {job:"Cleaner",ref:"JS 25UL008",reason:"Holiday Cover",loc:"22 Bridge Street, Banbridge, Northern Ireland",pc:"BT32 3JL",lat:54.3494,lng:-6.2703},
+  {job:"Cleaner (No Credit Check)",ref:"NH 25TS502",reason:"Holiday Cover",loc:"8 Evan Street, Stonehaven",pc:"AB39 2EQ",lat:56.9641,lng:-2.2107},
+  {job:"Cleaner DBS",ref:"JB 2206448",reason:"Holiday Cover",loc:"1 Bank Street, Castleford",pc:"WF10 1EA",lat:53.7269,lng:-1.3542},
+  {job:"Cleaner DBS",ref:"NH 25AS023",reason:"Holiday Cover",loc:"Enterprise Park, Forres",pc:"IV36 2AB",lat:57.6098,lng:-3.6213},
+  {job:"Cleaning Operative",ref:"Leigh Sports Village",reason:"Additional Work",loc:"Leigh Sports Village, Leigh",pc:"WN7 4JY",lat:53.4952,lng:-2.5198},
+  {job:"Cleaner",ref:"JB 2703285",reason:"Holiday Cover",loc:"46 High Street, Congleton",pc:"CW12 1BE",lat:53.1628,lng:-2.2138},
+  {job:"Barclays Cleaning Operative",ref:"1 Park Row Leeds",reason:"Holiday Cover",loc:"1 Park Row, Leeds",pc:"LS1 5AB",lat:53.7996,lng:-1.5491},
+  {job:"Cleaner DBS",ref:"JB 2207138",reason:"Long Term Sickness Cover",loc:"31 Carolgate, Retford",pc:"DN22 6DA",lat:53.3228,lng:-0.9475},
+  {job:"Cleaner",ref:"NH 27RBS76",reason:"Holiday Cover",loc:"32 Court Street, Haddington",pc:"EH41 3NS",lat:55.9561,lng:-2.7780},
+  {job:"Cleaner DBS",ref:"JB 3530797",reason:"Holiday Cover",loc:"54 Cornmarket Street, Oxford",pc:"OX1 3HS",lat:51.7536,lng:-1.2578},
+  {job:"Cleaner DBS",ref:"NH 25VM109 Norwich",reason:"Holiday Cover",loc:"St James Court, Norwich",pc:"NR3 1RJ",lat:52.6348,lng:1.2993},
+  {job:"Cleaner DBS",ref:"JS 2202525",reason:"Holiday Cover",loc:"1-3 Warwick Street, Worthing",pc:"BN11 3DE",lat:50.8126,lng:-0.3712},
+  {job:"Cleaner DBS",ref:"JS 2201222",reason:"Holiday Cover",loc:"16 Goring Road, Worthing",pc:"BN12 4AW",lat:50.8198,lng:-0.4022},
+  {job:"Cleaning Operative with DBS",ref:"West Drayton B",reason:"Holiday Cover",loc:"Horton Road, West Drayton",pc:"UB7 8JL",lat:51.4968,lng:-0.4730},
+  {job:"Cleaning Operative with DBS",ref:"Capgemini Ashby",reason:"Short Term Sickness Cover",loc:"Ivanhoe Business Park, Ashby",pc:"LE65 2AB",lat:52.7477,lng:-1.4748},
+  {job:"Cleaner DBS",ref:"JB 2204025",reason:"Holiday Cover",loc:"1 Leeming Street, Mansfield",pc:"NG18 1LU",lat:53.1430,lng:-1.1993},
+  {job:"Cleaning Operative with DBS",ref:"Samsung HQ",reason:"Short Term Sickness Cover",loc:"2000 Hillswood Drive, Chertsey",pc:"KT16 0RS",lat:51.3906,lng:-0.5065},
+  {job:"Cleaner DWP",ref:"CS 01DW440",reason:"Long Term Sickness Cover",loc:"31a Church Street, Ormskirk",pc:"L39 3QT",lat:53.5694,lng:-2.8857},
+  {job:"Cleaner",ref:"JB 02ARC06",reason:"Holiday Cover",loc:"Jessop Way, Newark",pc:"NG24 2FD",lat:53.0706,lng:-0.8022},
+  {job:"Cleaner DBS",ref:"JB 25TS052",reason:"Temporary Role",loc:"134 New Street, Birmingham",pc:"B2 4NS",lat:52.4797,lng:-1.8994},
+  {job:"Cleaner DWP",ref:"TD 01DW417",reason:"Temporary Role",loc:"Charles Street, Newport, Gwent",pc:"NP20 1JR",lat:51.5849,lng:-2.9977},
+  {job:"Cleaner DBS",ref:"JS 2201358",reason:"Temp 2 Perm",loc:"41 Southgate, Bath",pc:"BA1 1TN",lat:51.3781,lng:-2.3597},
+  {job:"SOC Operator",ref:"Forge Lane Stoke",reason:"Additional Work",loc:"Forge Lane, Stoke on Trent",pc:"ST1 5PZ",lat:53.0271,lng:-2.1782},
+  {job:"Cleaner DBS",ref:"JS 2201202",reason:"Temp 2 Perm",loc:"31 Euston Road, London",pc:"NW1 2ST",lat:51.5279,lng:-0.1239},
+  {job:"Cleaner DBS",ref:"JB 2207123",reason:"Temporary Role",loc:"48 High Street, Pwllheli",pc:"LL53 5SE",lat:52.8891,lng:-4.4138},
+  {job:"Cleaner (No Credit Check)",ref:"NH 25TS293",reason:"Temp 2 Perm",loc:"King Street, Kilmarnock",pc:"KA1 1QD",lat:55.6116,lng:-4.4958},
+  {job:"Cleaner DBS",ref:"JS 2203914",reason:"Temp 2 Perm",loc:"21 High Street, Storrington",pc:"RH20 4DR",lat:50.9162,lng:-0.4538},
+  {job:"Cleaner DBS",ref:"JS 25TS359",reason:"Temporary Role",loc:"539 High Road, Tottenham, London",pc:"N17 6SD",lat:51.5974,lng:-0.0694},
+  {job:"Cleaner DWP",ref:"AW 01DW027",reason:"Temporary Role",loc:"John Street, Ayr",pc:"KA8 0BX",lat:55.4624,lng:-4.6292},
+  {job:"Cleaner DWP",ref:"SB 01DW363",reason:"Temporary Role",loc:"58 Stepney Street, Llanelli",pc:"SA15 3TN",lat:51.6843,lng:-4.1624},
+  {job:"Building Services Engineer",ref:"Trinity Quay Bristol",reason:"Temp 2 Perm",loc:"Trinity Quay, Avon Street, Bristol",pc:"BS2 0PT",lat:51.4516,lng:-2.5786},
+  {job:"Workplace Host",ref:"Arlington Business Park",reason:"Additional Work",loc:"Arlington Business Park, Leeds",pc:"LS11 0NE",lat:53.7897,lng:-1.5603},
+  {job:"Cleaner",ref:"Ulster Bank Belfast",reason:"Temp 2 Perm",loc:"Donegall Square East, Belfast",pc:"BT1 5HD",lat:54.5964,lng:-5.9301},
+  {job:"Cleaner DBS",ref:"JB 2203807",reason:"Temporary Role",loc:"High Street, Merthyr Tydfil",pc:"CF47 8DN",lat:51.7456,lng:-3.3784},
+  {job:"Cleaner",ref:"JS 2760512",reason:"Temp 2 Perm",loc:"94 Moorgate, London",pc:"EC2M 6UR",lat:51.5196,lng:-0.0882},
+  {job:"Cleaner (No Credit Check)",ref:"JB 25TS216",reason:"Long Term Sickness Cover",loc:"Market Street, Gainsborough",pc:"DN21 2BL",lat:53.4013,lng:-0.7731},
+  {job:"DWP Food General Assistant",ref:"Ashton In Makerfield",reason:"Additional Work",loc:"Bryn Road, Ashton In Makerfield",pc:"WN4 8SS",lat:53.4876,lng:-2.6393}
+];
+
+function badgeClass(r){
+  if(r==="Holiday Cover") return "b-hol";
+  if(r==="Temp 2 Perm") return "b-t2p";
+  if(r==="Temporary Role") return "b-tmp";
+  if(r==="Long Term Sickness Cover") return "b-lng";
+  if(r==="Emergency Staffing") return "b-emg";
+  if(r==="Additional Work") return "b-add";
+  if(r==="Short Term Sickness Cover") return "b-sho";
+  return "b-tmp";
+}
+
+function markerColor(r){
+  if(r==="Holiday Cover") return "#1d4ed8";
+  if(r==="Temp 2 Perm") return "#166534";
+  if(r==="Temporary Role") return "#854d0e";
+  if(r==="Long Term Sickness Cover") return "#9d174d";
+  if(r==="Emergency Staffing") return "#991b1b";
+  if(r==="Additional Work") return "#065f46";
+  if(r==="Short Term Sickness Cover") return "#9a3412";
+  return "#6b3fa0";
+}
+
+function makeIcon(color){
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="32" viewBox="0 0 24 32"><path d="M12 0C5.373 0 0 5.373 0 12c0 9 12 20 12 20s12-11 12-20C24 5.373 18.627 0 12 0z" fill="${color}"/><circle cx="12" cy="12" r="5" fill="white"/></svg>`;
+  return L.divIcon({html:svg, iconSize:[24,32], iconAnchor:[12,32], popupAnchor:[0,-32], className:''});
+}
+
+const map = L.map('map', {zoomControl:true}).setView([54.5, -3.0], 5);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution:'&copy; OpenStreetMap contributors', maxZoom:18
+}).addTo(map);
+
+const reasons = [...new Set(jobs.map(j=>j.reason))].sort();
+let activeFilter = null;
+let markers = [];
+let activeItem = null;
+
+const filterEl = document.getElementById('filters');
+const allBtn = document.createElement('button');
+allBtn.className='fp on'; allBtn.textContent='All';
+allBtn.onclick=()=>setFilter(null, allBtn);
+filterEl.appendChild(allBtn);
+
+reasons.forEach(r=>{
+  const b=document.createElement('button');
+  b.className='fp'; b.textContent=r;
+  b.onclick=()=>setFilter(r,b);
+  filterEl.appendChild(b);
+});
+
+function setFilter(r, btn){
+  activeFilter=r;
+  document.querySelectorAll('.fp').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+  renderAll();
+}
+
+function renderAll(){
+  markers.forEach(m=>map.removeLayer(m.marker));
+  markers=[];
+  const filtered = activeFilter ? jobs.filter(j=>j.reason===activeFilter) : jobs;
+  document.getElementById('sShown').textContent = filtered.length;
+  document.getElementById('listCount').textContent = filtered.length;
+
+  filtered.forEach((j,i)=>{
+    const m = L.marker([j.lat, j.lng], {icon: makeIcon(markerColor(j.reason))}).addTo(map);
+    m.bindPopup(`<div class="popup-inner"><div class="popup-title">${j.job}</div><div class="popup-loc">${j.loc}</div><div class="popup-ref">${j.ref} &nbsp;|&nbsp; ${j.pc}</div><div style="margin-top:6px"><span class="ji-badge ${badgeClass(j.reason)}">${j.reason}</span></div></div>`);
+    markers.push({marker:m, job:j, idx:i});
+    m.on('click',()=>highlightItem(i));
+  });
+
+  const list = document.getElementById('jobList');
+  list.innerHTML='';
+  filtered.forEach((j,i)=>{
+    const d=document.createElement('div');
+    d.className='job-item'; d.id='item-'+i;
+    d.innerHTML=`<div class="ji-title">${j.job}</div><div class="ji-loc">${j.loc} <span style="color:#bbb">${j.pc}</span></div><span class="ji-badge ${badgeClass(j.reason)}">${j.reason}</span>`;
+    d.onclick=()=>{
+      const mk = markers.find(m=>m.idx===i);
+      if(mk){map.setView([mk.job.lat, mk.job.lng],13);mk.marker.openPopup();}
+      highlightItem(i);
+    };
+    list.appendChild(d);
+  });
+}
+
+function highlightItem(idx){
+  document.querySelectorAll('.job-item').forEach(el=>el.classList.remove('active'));
+  const el=document.getElementById('item-'+idx);
+  if(el){el.classList.add('active');el.scrollIntoView({block:'nearest',behavior:'smooth'});}
+  activeItem=idx;
+}
+
+document.getElementById('sTot').textContent = jobs.length;
+document.getElementById('sLoc').textContent = new Set(jobs.map(j=>j.pc)).size;
+document.getElementById('sT2p').textContent = jobs.filter(j=>j.reason==='Temp 2 Perm').length;
+renderAll();
+</script>
